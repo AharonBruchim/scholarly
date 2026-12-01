@@ -75,13 +75,14 @@ interface ILessonRowProps {
   personName: string;
   personLabel: string;
   allowActions: boolean;
+  isTeacher: boolean;
 }
 
-function LessonRow({ lesson, personName, personLabel, allowActions }: ILessonRowProps) {
+function LessonRow({ lesson, personName, personLabel, allowActions, isTeacher }: ILessonRowProps) {
   const { t, i18n } = useTranslation();
   const [showActions, setShowActions] = useState(false);
   const isAvailable = lesson.status === "available";
-  const canManage = allowActions && lesson.status === "scheduled";
+  const canManage = allowActions && (lesson.status === "scheduled" || (isTeacher && isAvailable));
   return (
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -145,7 +146,7 @@ function LessonRow({ lesson, personName, personLabel, allowActions }: ILessonRow
           })}
         </p>
       ) : null}
-      {canManage && showActions ? <LessonActions lesson={lesson} /> : null}
+      {canManage && showActions ? <LessonActions lesson={lesson} isTeacher={isTeacher} /> : null}
     </li>
   );
 }
@@ -252,6 +253,7 @@ export function UpcomingLessonsList({
           personName={personNameOf(lesson)}
           personLabel={personLabel}
           allowActions={allowActions}
+          isTeacher={personIdKey === "studentId"}
         />
       ))}
     </ul>

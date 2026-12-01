@@ -6,6 +6,7 @@ import {
     cancelLessonRequestSchema,
     createOneRequestSchema,
     createSeriesRequestSchema,
+    deleteAvailableLessonRequestSchema,
     getAllRequestSchema,
     getByIdRequestSchema,
     rescheduleLessonRequestSchema,
@@ -24,3 +25,4 @@ lessonsRouter.post('/:id/book', validateRequest(bookLessonRequestSchema), wrapCo
 lessonsRouter.post('/:id/cancel', validateRequest(cancelLessonRequestSchema), wrapController(LessonsController.cancel));
 lessonsRouter.post('/:id/reschedule', validateRequest(rescheduleLessonRequestSchema), wrapController(LessonsController.reschedule));
 lessonsRouter.patch('/:id', validateRequest(updateOneRequestSchema), wrapController(LessonsController.updateOne));
+lessonsRouter.delete('/:id', validateRequest(deleteAvailableLessonRequestSchema), wrapController(LessonsController.deleteAvailable));

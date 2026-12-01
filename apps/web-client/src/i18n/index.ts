@@ -32,7 +32,8 @@ const resources = {
       },
       authShell: {
         headline: "כל השיעורים, היומן והתשלומים במקום אחד",
-        subtitle: "Scholarly עוזרת למורים פרטיים ולתלמידים לנהל את הלימודים בלי טבלאות ובלי הודעות שהולכות לאיבוד.",
+        subtitle:
+          "Scholarly עוזרת למורים פרטיים ולתלמידים לנהל את הלימודים בלי טבלאות ובלי הודעות שהולכות לאיבוד.",
         featureLessonsTitle: "לוח שיעורים ברור",
         featureLessonsDescription: "שיעורים, משבצות פנויות ותזכורות אוטומטיות לפני כל שיעור.",
         featureMeetTitle: "יומן Google ו־Meet",
@@ -160,7 +161,8 @@ const resources = {
         markCompleted: "סימון כהתקיים",
         pendingCompletion: "שיעורים שעברו ומחכים לסימון: {{count}}",
         messagesCount: "הודעות על השיעור: {{count}}",
-        calendarSyncFailed: "לא נוצר אירוע ביומן Google, והתלמיד/ה לא קיבל/ה הזמנה. {{reason}}",
+        calendarSyncFailed:
+          "השיעור לא סונכרן עם יומן Google. ייתכן שהתלמיד/ה לא קיבל/ה עדכון. {{reason}}",
         calendarSyncReasons: {
           GOOGLE_CALENDAR_NOT_CONNECTED: "חשבון Google לא מחובר.",
           GOOGLE_RECONNECT_REQUIRED: "צריך לחבר מחדש את חשבון Google.",
@@ -188,6 +190,11 @@ const resources = {
         cancel: "ביטול שיעור",
         reschedule: "הזזת שיעור",
         cancelConfirm: "לבטל את השיעור?",
+        deleteSlot: "מחיקת משבצת",
+        deleteSlotConfirm: "למחוק את המשבצת הפנויה?",
+        moveSlot: "הזזת משבצת",
+        newDateTime: "תאריך ושעה חדשים",
+        futureTimeRequired: "יש לבחור מועד עתידי.",
         lateChangeWarning: "השינוי נעשה בתוך 24 שעות ולכן השיעור המקורי יחויב במלואו.",
         newTime: "משבצת חלופית אצל אותה מורה",
         chooseSlot: "בחירת משבצת זמינה",
@@ -291,7 +298,7 @@ const resources = {
         reminderTiming: "התזכורות נשלחות 30 שעות וחצי שעה לפני השיעור.",
         smsLinkOnly: "ב־SMS תישלח תמצית עם קישור מאובטח ל־PDF; במייל וב־WhatsApp ניתן לצרף PDF.",
         connectionRequired:
-          "המיילים נשלחים מחשבון Google שחיברת (בלשונית \"חיבורים\"). דרישות התשלום והתזכורות יוצאות רק כשהחשבון מחובר.",
+          'המיילים נשלחים מחשבון Google שחיברת (בלשונית "חיבורים"). דרישות התשלום והתזכורות יוצאות רק כשהחשבון מחובר.',
         channel: { email: "אימייל", whatsapp: "WhatsApp", sms: "SMS" },
         save: "שמירת הגדרות",
         saved: "ההגדרות נשמרו.",
@@ -372,9 +379,11 @@ const resources = {
       },
       authShell: {
         headline: "Lessons, calendar and payments in one place",
-        subtitle: "Scholarly helps private teachers and students run their lessons without spreadsheets or lost messages.",
+        subtitle:
+          "Scholarly helps private teachers and students run their lessons without spreadsheets or lost messages.",
         featureLessonsTitle: "A clear lesson board",
-        featureLessonsDescription: "Lessons, open slots and automatic reminders before every lesson.",
+        featureLessonsDescription:
+          "Lessons, open slots and automatic reminders before every lesson.",
         featureMeetTitle: "Google Calendar & Meet",
         featureMeetDescription: "Every lesson lands in both calendars with a meeting link.",
         featurePaymentsTitle: "Payments without chasing",
@@ -501,11 +510,13 @@ const resources = {
         markCompleted: "Mark completed",
         pendingCompletion: "Past lessons waiting to be marked: {{count}}",
         messagesCount: "Messages about this lesson: {{count}}",
-        calendarSyncFailed: "No Google Calendar event was created, so the student got no invite. {{reason}}",
+        calendarSyncFailed:
+          "The lesson did not sync with Google Calendar. The student may not have received an update. {{reason}}",
         calendarSyncReasons: {
           GOOGLE_CALENDAR_NOT_CONNECTED: "Google account isn't connected.",
           GOOGLE_RECONNECT_REQUIRED: "Reconnect your Google account.",
-          GOOGLE_API_ERROR: "Google rejected the request. Check calendar permission and that the Calendar API is enabled.",
+          GOOGLE_API_ERROR:
+            "Google rejected the request. Check calendar permission and that the Calendar API is enabled.",
           MISSING_PARTICIPANT_EMAIL: "The teacher or student has no email address.",
           OTHER: "Server configuration error.",
         },
@@ -529,6 +540,11 @@ const resources = {
         cancel: "Cancel lesson",
         reschedule: "Reschedule",
         cancelConfirm: "Cancel this lesson?",
+        deleteSlot: "Delete slot",
+        deleteSlotConfirm: "Delete this open slot?",
+        moveSlot: "Move slot",
+        newDateTime: "New date and time",
+        futureTimeRequired: "Choose a future time.",
         lateChangeWarning:
           "This change is within 24 hours, so the original lesson will be charged in full.",
         newTime: "Alternative slot with the same teacher",
@@ -592,7 +608,8 @@ const resources = {
         noSlots: "This teacher currently has no open slots.",
         noSlotsHint: "New slots will appear here when the teacher opens them.",
         flowTitle: "Book a lesson",
-        flowDescription: "Pick a teacher, choose an open slot and confirm. The lesson is booked right away.",
+        flowDescription:
+          "Pick a teacher, choose an open slot and confirm. The lesson is booked right away.",
         stepTeacher: "Teacher",
         stepSlot: "Time",
         stepConfirm: "Confirm",
@@ -634,7 +651,7 @@ const resources = {
         smsLinkOnly:
           "SMS includes a summary and secure PDF link; email and WhatsApp can attach the PDF.",
         connectionRequired:
-          "Emails are sent from the Google account you connected (see the \"Connections\" tab). Payment requests and reminders go out only while it is connected.",
+          'Emails are sent from the Google account you connected (see the "Connections" tab). Payment requests and reminders go out only while it is connected.',
         channel: { email: "Email", whatsapp: "WhatsApp", sms: "SMS" },
         save: "Save settings",
         saved: "Settings saved.",
@@ -677,7 +694,8 @@ const resources = {
         newPassword: "New password",
         passwordSave: "Update password",
         passwordSaved: "Password updated.",
-        passwordSaveFailed: "Couldn't update the password. Check your current password and try again.",
+        passwordSaveFailed:
+          "Couldn't update the password. Check your current password and try again.",
       },
       validation: {
         email: "Please enter a valid email address.",

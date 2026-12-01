@@ -1,37 +1,69 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DualDateTimePicker } from "@/components/calendar/DualDateTimePicker";
 import { Button } from "@/components/ui/button";
-import { useAvailableLessons, useCancelLesson, useRescheduleLesson } from "@/hooks/useDirectory";
+import {
+  useAvailableLessons,
+  useCancelLesson,
+  useDeleteAvailableLesson,
+  useRescheduleLesson,
+  useUpdateLessonTime,
+} from "@/hooks/useDirectory";
 import { formatLessonDateTime } from "@/lib/dashboard";
 import type { Lesson } from "@/services/api";
 
-export function LessonActions({ lesson }: { lesson: Lesson }) {
+function localDateTime(value: string): string {
+  const date = new Date(value);
+  const day = [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+  return `${day}T${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+export function LessonActions({ lesson, isTeacher }: { lesson: Lesson; isTeacher: boolean }) {
   const { t, i18n } = useTranslation();
   const cancelMutation = useCancelLesson();
+  const deleteMutation = useDeleteAvailableLesson();
   const rescheduleMutation = useRescheduleLesson();
+  const updateTimeMutation = useUpdateLessonTime();
   const [showReschedule, setShowReschedule] = useState(false);
   const [targetLessonId, setTargetLessonId] = useState("");
-  const availableQuery = useAvailableLessons(showReschedule ? lesson.teacherId : undefined);
+  const [newStartTime, setNewStartTime] = useState(() => localDateTime(lesson.startTime));
+  const [timeError, setTimeError] = useState(false);
+  useEffect(() => {
+    setNewStartTime(localDateTime(lesson.startTime));
+  }, [lesson.startTime]);
+  const isAvailable = lesson.status === "available";
+  const availableQuery = useAvailableLessons(
+    showReschedule && !isTeacher ? lesson.teacherId : undefined,
+  );
 
   const isLate = new Date(lesson.startTime).getTime() - Date.now() <= 24 * 60 * 60 * 1000;
 
   return (
     <div className="mt-3 space-y-2 rounded-lg border border-slate-800 bg-slate-900/60 p-3">
-      {isLate ? <p className="text-xs text-amber-300">{t("lessons.lateChangeWarning")}</p> : null}
+      {!isTeacher && isLate ? (
+        <p className="text-xs text-amber-300">{t("lessons.lateChangeWarning")}</p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           size="sm"
           variant="secondary"
-          disabled={cancelMutation.isPending}
+          disabled={cancelMutation.isPending || deleteMutation.isPending}
           onClick={() => {
-            if (window.confirm(t("lessons.cancelConfirm"))) {
-              cancelMutation.mutate({ lessonId: lesson._id });
+            if (
+              window.confirm(t(isAvailable ? "lessons.deleteSlotConfirm" : "lessons.cancelConfirm"))
+            ) {
+              if (isAvailable) deleteMutation.mutate(lesson._id);
+              else cancelMutation.mutate({ lessonId: lesson._id });
             }
           }}
         >
-          {t("lessons.cancel")}
+          {t(isAvailable ? "lessons.deleteSlot" : "lessons.cancel")}
         </Button>
         <Button
           type="button"
@@ -39,10 +71,43 @@ export function LessonActions({ lesson }: { lesson: Lesson }) {
           variant="ghost"
           onClick={() => setShowReschedule((value) => !value)}
         >
-          {t("lessons.reschedule")}
+          {t(isAvailable ? "lessons.moveSlot" : "lessons.reschedule")}
         </Button>
       </div>
-      {showReschedule ? (
+      {showReschedule && isTeacher ? (
+        <form
+          className="space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const date = new Date(newStartTime);
+            if (Number.isNaN(date.getTime()) || date.getTime() <= Date.now()) {
+              setTimeError(true);
+              return;
+            }
+            setTimeError(false);
+            updateTimeMutation.mutate(
+              { lessonId: lesson._id, startTime: date.toISOString() },
+              { onSuccess: () => setShowReschedule(false) },
+            );
+          }}
+        >
+          <span className="block text-xs text-slate-300">{t("lessons.newDateTime")}</span>
+          <DualDateTimePicker
+            id={`lesson-move-${lesson._id}`}
+            value={newStartTime}
+            onChange={setNewStartTime}
+          />
+          {timeError ? (
+            <p role="alert" className="text-xs text-red-400">
+              {t("lessons.futureTimeRequired")}
+            </p>
+          ) : null}
+          <Button type="submit" size="sm" disabled={updateTimeMutation.isPending}>
+            {t("lessons.confirmReschedule")}
+          </Button>
+        </form>
+      ) : null}
+      {showReschedule && !isTeacher ? (
         <form
           className="flex flex-wrap items-end gap-2"
           onSubmit={(event) => {
@@ -82,7 +147,10 @@ export function LessonActions({ lesson }: { lesson: Lesson }) {
           ) : null}
         </form>
       ) : null}
-      {cancelMutation.isError || rescheduleMutation.isError ? (
+      {cancelMutation.isError ||
+      deleteMutation.isError ||
+      rescheduleMutation.isError ||
+      updateTimeMutation.isError ? (
         <p role="alert" className="text-xs text-red-400">
           {t("lessons.changeFailed")}
         </p>

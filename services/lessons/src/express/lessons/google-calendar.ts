@@ -156,3 +156,24 @@ export async function deleteGoogleCalendarEvent(teacherId: string, eventId?: str
         });
     } catch {}
 }
+
+export async function updateGoogleCalendarEvent(lesson: LessonDocument, timezone: string): Promise<string | undefined> {
+    if (!lesson.calendarEventId) return undefined;
+    try {
+        const accessToken = await accessTokenForTeacher(lesson.teacherId);
+        await googleRequest<void>(`${GOOGLE_CALENDAR_EVENTS_URL}/${encodeURIComponent(lesson.calendarEventId)}?sendUpdates=all`, {
+            method: 'PATCH',
+            headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                start: { dateTime: lesson.startTime.toISOString(), timeZone: timezone },
+                end: { dateTime: lesson.endTime.toISOString(), timeZone: timezone },
+            }),
+        });
+        return undefined;
+    } catch (error) {
+        const errorCode = calendarErrorCode(error);
+        const message = error instanceof Error ? error.message : String(error);
+        logger.warn(`Google Calendar event update failed for lesson ${lesson._id.toString()} (${errorCode}): ${message}`);
+        return errorCode;
+    }
+}

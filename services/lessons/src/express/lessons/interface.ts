@@ -50,6 +50,7 @@ export interface ILessonUpdate {
     notes?: string;
     meetingUrl?: string;
     status?: LessonStatus.COMPLETED;
+    startTime?: Date;
 }
 
 export interface CreateLessonInput {

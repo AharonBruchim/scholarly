@@ -79,6 +79,7 @@ export const updateOneRequestSchema = z.object({
             status: z.literal(LessonStatus.COMPLETED).optional(),
             notes: z.string().trim().max(2000).optional(),
             meetingUrl: meetingUrlSchema,
+            startTime: z.string().datetime().pipe(z.coerce.date()).optional(),
         })
         .strict(),
     query: z.object({}),
@@ -109,3 +110,5 @@ export const bookLessonRequestSchema = z.object({
     query: z.object({}),
     params: z.object({ id: zodMongoObjectId }),
 });
+
+export const deleteAvailableLessonRequestSchema = getByIdRequestSchema;

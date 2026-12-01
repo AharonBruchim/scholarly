@@ -6,6 +6,7 @@ import type {
     cancelLessonRequestSchema,
     createOneRequestSchema,
     createSeriesRequestSchema,
+    deleteAvailableLessonRequestSchema,
     getAllRequestSchema,
     getByIdRequestSchema,
     rescheduleLessonRequestSchema,
@@ -36,6 +37,11 @@ export const LessonsController = {
 
     updateOne: async (req: TypedRequest<typeof updateOneRequestSchema>, res: Response) => {
         res.json(await LessonManager.updateOne(req.params.id, req.body, getActor(req)));
+    },
+
+    deleteAvailable: async (req: TypedRequest<typeof deleteAvailableLessonRequestSchema>, res: Response) => {
+        await LessonManager.deleteAvailable(req.params.id, getActor(req));
+        res.status(204).end();
     },
 
     getAll: async (req: TypedRequest<typeof getAllRequestSchema>, res: Response) => {

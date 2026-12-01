@@ -216,6 +216,15 @@ export async function cancelLesson(lessonId: string, reason?: string): Promise<L
   return response.data;
 }
 
+export async function updateLessonTime(lessonId: string, startTime: string): Promise<Lesson> {
+  const response = await apiClient.patch<Lesson>(`/lessons/${lessonId}`, { startTime });
+  return response.data;
+}
+
+export async function deleteAvailableLesson(lessonId: string): Promise<void> {
+  await apiClient.delete(`/lessons/${lessonId}`);
+}
+
 export async function rescheduleLesson(
   lessonId: string,
   targetLessonId: string,

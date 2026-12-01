@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { UsersRoles } from '@scholarly/shared';
+import { MongoCollections, UsersRoles } from '@scholarly/shared';
 import type { AuthenticatedUser } from '@scholarly/utils';
 import { ConflictError, ForbiddenError, NotFoundError, ServiceError } from '@scholarly/utils';
 import type { FilterQuery } from 'mongoose';
+import mongoose from 'mongoose';
+import { createGoogleCalendarMeeting, deleteGoogleCalendarEvent, updateGoogleCalendarEvent } from './google-calendar';
 import {
     type CreateLessonInput,
     type CreateLessonSeriesInput,
@@ -12,7 +14,6 @@ import {
     LessonStatus,
     type ListLessonsQuery,
 } from './interface';
-import { createGoogleCalendarMeeting, deleteGoogleCalendarEvent } from './google-calendar';
 import { LessonModel } from './model';
 import { ReminderJobModel, ReminderJobStatus, ReminderKind } from './reminder-model';
 import { isLateCancellation, seriesStartTimes } from './rules';
@@ -89,16 +90,37 @@ async function resolveTerms(input: CreateLessonInput) {
     };
 }
 
-async function assertNoCollision(studentId: string | undefined, teacherId: string, startTime: Date, endTime: Date) {
+async function assertNoCollision(studentId: string | undefined, teacherId: string, startTime: Date, endTime: Date, excludeId?: string) {
     const participantFilters: Array<Record<string, string>> = [{ teacherId }];
     if (studentId) participantFilters.push({ studentId });
     const collision = await LessonModel.exists({
+        ...(excludeId ? { _id: { $ne: excludeId } } : {}),
         status: { $in: [LessonStatus.AVAILABLE, LessonStatus.SCHEDULED] },
         startTime: { $lt: endTime },
         endTime: { $gt: startTime },
         $or: participantFilters,
     });
     if (collision) throw new ConflictError('The teacher or student already has a lesson during this time');
+}
+
+async function cancelQueuedReminderDeliveries(lesson: LessonDocument): Promise<void> {
+    const jobs = await ReminderJobModel.find({ lessonId: lesson._id.toString() }).select('_id').lean();
+    if (jobs.length > 0) {
+        await mongoose.connection.collection(MongoCollections.BILLING_DELIVERY_OUTBOX).updateMany(
+            {
+                sourceType: 'lesson_reminder',
+                sourceId: { $in: jobs.map((job) => job._id.toString()) },
+                status: { $nin: ['sent', 'cancelled'] },
+            },
+            { $set: { status: 'cancelled' } },
+        );
+    }
+}
+
+async function refreshReminderJobs(lesson: LessonDocument, channels: Array<'email' | 'whatsapp'>): Promise<void> {
+    await cancelQueuedReminderDeliveries(lesson);
+    await ReminderJobModel.deleteMany({ lessonId: lesson._id.toString() });
+    await createReminderJobs(lesson, channels);
 }
 
 async function assertStudentFree(studentId: string, startTime: Date, endTime: Date, excludeId?: string) {
@@ -145,7 +167,10 @@ async function buildLesson(input: CreateLessonInput) {
 async function attachGoogleCalendarMeeting(lesson: LessonDocument, timezone: string): Promise<void> {
     if (!lesson.studentId || lesson.calendarEventId) return;
     if (lesson.meetingUrl && !isGeneratedMeetingUrl(lesson.meetingUrl)) return;
-    const [teacher, student] = await Promise.all([LessonUserModel.findById(lesson.teacherId).lean(), LessonUserModel.findById(lesson.studentId).lean()]);
+    const [teacher, student] = await Promise.all([
+        LessonUserModel.findById(lesson.teacherId).lean(),
+        LessonUserModel.findById(lesson.studentId).lean(),
+    ]);
     if (!teacher || !student) return;
     const event = await createGoogleCalendarMeeting({ lesson, teacher, student, timezone });
     if (event.ok) {
@@ -254,13 +279,14 @@ async function cancelLesson(lesson: LessonDocument, actor: AuthenticatedUser, re
     assertParticipant(lesson, actor);
     if (lesson.status !== LessonStatus.SCHEDULED) throw new ConflictError('Only a scheduled lesson can be cancelled');
     const cancelledAt = new Date();
-    const isLate = isLateCancellation(lesson.startTime, cancelledAt);
+    const isLate = actor.role === UsersRoles.STUDENT && isLateCancellation(lesson.startTime, cancelledAt);
     lesson.status = LessonStatus.CANCELLED;
     lesson.chargeStatus = isLate ? LessonChargeStatus.FULL : LessonChargeStatus.NONE;
     lesson.cancelledAt = cancelledAt;
     lesson.cancelledBy = actor.sub;
     lesson.cancellationReason = reason;
     await lesson.save();
+    await cancelQueuedReminderDeliveries(lesson);
     await deleteGoogleCalendarEvent(lesson.teacherId, lesson.calendarEventId);
     await ReminderJobModel.updateMany(
         { lessonId: lesson._id.toString(), status: { $in: [ReminderJobStatus.PENDING, ReminderJobStatus.PROCESSING] } },
@@ -299,9 +325,38 @@ export const LessonManager = {
         const lesson = await getLessonOrThrow(id);
         if (actor.role !== UsersRoles.TEACHER || lesson.teacherId !== actor.sub) throw new ForbiddenError();
         if (lesson.status === LessonStatus.CANCELLED) throw new ConflictError('A cancelled lesson cannot be updated');
+        if (update.startTime) {
+            if (update.status) throw new ConflictError('Lesson time and status must be updated separately');
+            if (lesson.status !== LessonStatus.AVAILABLE && lesson.status !== LessonStatus.SCHEDULED)
+                throw new ConflictError('Only an upcoming lesson can be rescheduled');
+            if (lesson.startTime.getTime() <= Date.now() || update.startTime.getTime() <= Date.now())
+                throw new ServiceError('Lesson must start in the future', 400, 'LESSON_START_IN_PAST');
+            const endTime = new Date(update.startTime.getTime() + lesson.durationMinutes * 60 * 1000);
+            await assertNoCollision(lesson.studentId, lesson.teacherId, update.startTime, endTime, lesson._id.toString());
+            lesson.endTime = endTime;
+        }
         lesson.set(update);
         await lesson.save();
+        if (update.startTime && lesson.status === LessonStatus.SCHEDULED) {
+            const teacher = await LessonUserModel.findById(lesson.teacherId).lean();
+            const timezone = teacher?.teacherPreferences?.timezone ?? 'Asia/Jerusalem';
+            lesson.calendarSyncError = await updateGoogleCalendarEvent(lesson, timezone);
+            if (!lesson.calendarEventId) await attachGoogleCalendarMeeting(lesson, timezone);
+            await lesson.save();
+            await refreshReminderJobs(lesson, teacher?.teacherPreferences?.reminderChannels ?? []);
+        }
         return lesson;
+    },
+
+    deleteAvailable: async (id: string, actor: AuthenticatedUser): Promise<void> => {
+        if (actor.role !== UsersRoles.TEACHER) throw new ForbiddenError();
+        const deleted = await LessonModel.findOneAndDelete({
+            _id: id,
+            teacherId: actor.sub,
+            status: LessonStatus.AVAILABLE,
+            studentId: { $exists: false },
+        });
+        if (!deleted) throw new ConflictError('Only an unbooked lesson slot can be deleted');
     },
 
     getAll: async (filters: ListLessonsQuery, actor: AuthenticatedUser) => {
@@ -314,7 +369,8 @@ export const LessonManager = {
         return visibleLesson(await bookAvailableSlot(id, actor.sub), actor);
     },
 
-    cancel: async (id: string, actor: AuthenticatedUser, reason?: string) => visibleLesson(await cancelLesson(await getLessonOrThrow(id), actor, reason), actor),
+    cancel: async (id: string, actor: AuthenticatedUser, reason?: string) =>
+        visibleLesson(await cancelLesson(await getLessonOrThrow(id), actor, reason, actor.role === UsersRoles.STUDENT), actor),
 
     reschedule: async (id: string, targetLessonId: string, actor: AuthenticatedUser, reason?: string) => {
         const oldLesson = await getLessonOrThrow(id);

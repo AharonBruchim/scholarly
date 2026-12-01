@@ -2,15 +2,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   bookLesson,
-  completeLesson,
   type CreateLessonInput,
   type CreateLessonSeriesInput,
   cancelLesson,
+  completeLesson,
   createLesson,
   createLessonSeries,
+  deleteAvailableLesson,
   fetchDirectoryUsers,
   fetchLessons,
   rescheduleLesson,
+  updateLessonTime,
 } from "@/services/api";
 
 export function useDirectoryUsers(role: "student" | "teacher") {
@@ -36,6 +38,33 @@ export function useCancelLesson() {
       cancelLesson(lessonId, reason),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["dashboard-lessons"] });
+    },
+  });
+}
+
+export function useUpdateLessonTime() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ lessonId, startTime }: { lessonId: string; startTime: string }) =>
+      updateLessonTime(lessonId, startTime),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard-lessons"] }),
+        queryClient.invalidateQueries({ queryKey: ["available-lessons"] }),
+      ]);
+    },
+  });
+}
+
+export function useDeleteAvailableLesson() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (lessonId: string) => deleteAvailableLesson(lessonId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["dashboard-lessons"] }),
+        queryClient.invalidateQueries({ queryKey: ["available-lessons"] }),
+      ]);
     },
   });
 }
