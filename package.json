@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
     "dev": "concurrently --names 'web-client,gateway,billing,lessons,users' --prefix '[{name}]' 'npm run dev -w apps/web-client' 'npm run dev -w services/gateway' 'npm run dev -w services/billing' 'npm run dev -w services/lessons' 'npm run dev -w services/users'",
     "dev:services": "concurrently --names 'gateway,billing,lessons,users' --prefix '[{name}]' 'npm run dev -w services/gateway' 'npm run dev -w services/billing' 'npm run dev -w services/lessons' 'npm run dev -w services/users'",
     "typecheck": "npm run typecheck --workspaces --if-present",
